@@ -1,5 +1,5 @@
 /* =========================================================
-   碎梦 · 师徒纪 — interactions
+   一梦 · 师徒纪 — interactions
    nav / reveal / petals / video / lightbox / sealed letter
    ========================================================= */
 (() => {
@@ -226,6 +226,84 @@
     if (mediaUrl) {
       filmDownload.href = mediaUrl;
       filmDownload.hidden = false;
+    }
+  }
+
+  /* ---------------- Background music: 原创古风纯音乐《月下逢君》 ---------------- */
+  const bgm = $('#bgmAudio');
+  const bgmToggle = $('#bgmToggle');
+  const bgmHint = $('#bgmHint');
+  if (bgm && bgmToggle) {
+    const BGM_TARGET_VOLUME = 0.5;
+    let fadeFrame = 0;
+    let fadeOutTimer = 0;
+    let stopping = false;
+
+    const cancelFade = () => {
+      if (fadeFrame) cancelAnimationFrame(fadeFrame);
+      fadeFrame = 0;
+      clearTimeout(fadeOutTimer);
+    };
+
+    const syncBgmUi = () => {
+      const playing = !bgm.paused && !bgm.ended;
+      bgmToggle.classList.toggle('is-playing', playing);
+      bgmToggle.setAttribute('aria-pressed', String(playing));
+      bgmToggle.setAttribute('aria-label', playing ? '暂停背景音乐《月下逢君》' : '播放背景音乐《月下逢君》');
+      if (bgmHint) bgmHint.textContent = playing ? '琴音 · 播放中' : '点击听琴';
+    };
+
+    const fadeVolume = (target, duration, done) => {
+      cancelFade();
+      const from = bgm.volume;
+      const start = performance.now();
+      const step = now => {
+        const k = Math.min(1, (now - start) / duration);
+        const eased = 1 - Math.pow(1 - k, 3);
+        bgm.volume = Math.max(0, Math.min(1, from + (target - from) * eased));
+        if (k < 1) fadeFrame = requestAnimationFrame(step);
+        else { fadeFrame = 0; if (done) done(); }
+      };
+      fadeFrame = requestAnimationFrame(step);
+    };
+
+    bgm.volume = 0;
+    bgmToggle.addEventListener('click', () => {
+      if (stopping || bgm.paused) {
+        cancelFade();
+        stopping = false;
+        bgm.volume = 0;
+        const playPromise = bgm.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+          playPromise.catch(() => { stopping = false; bgm.volume = 0; syncBgmUi(); });
+        }
+        fadeVolume(BGM_TARGET_VOLUME, 1800);
+      } else {
+        stopping = true;
+        fadeVolume(0, 420, () => {
+          stopping = false;
+          bgm.pause();
+        });
+        // Safety net in case rAF is throttled by the browser.
+        fadeOutTimer = setTimeout(() => {
+          if (stopping) { bgm.pause(); stopping = false; bgm.volume = 0; syncBgmUi(); }
+        }, 560);
+      }
+    });
+    bgm.addEventListener('play', () => { stopping = false; syncBgmUi(); });
+    bgm.addEventListener('pause', syncBgmUi);
+    bgm.addEventListener('ended', syncBgmUi);
+
+    // Do not let BGM fight with the ceremony film's own sound.
+    if (video) {
+      video.addEventListener('play', () => {
+        if (!bgm.paused || stopping) {
+          stopping = false;
+          cancelFade();
+          bgm.pause();
+          bgm.volume = 0;
+        }
+      });
     }
   }
 
